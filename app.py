@@ -11,6 +11,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
+from streamlit.components.v1 import html as chart_frame
 
 
 ROOT = Path(__file__).resolve().parent
@@ -127,14 +128,15 @@ def slot(name):
 
 
 def plot(area, title, figure, *, note=None, legend=None, grid_x=False, grid_y=False, font_size=18):
-    height = LAYOUT[st.session_state.active_page][area][3]
+    _, _, panel_width, panel_height = LAYOUT[st.session_state.active_page][area]
+    height = panel_height - (98 if note else 68)
     legend_settings = (
         dict(x=.5, y=-.21, xanchor="center", yanchor="top")
         if legend == "bottom" else dict(x=1, y=1.04, xanchor="right", yanchor="bottom")
     )
     show_legend = bool(legend and len(figure.data) > 1)
     figure.update_layout(
-        height=height - (89 if note else 66),
+        height=height, width=panel_width - 34, autosize=False,
         margin=dict(t=23 if show_legend and legend == "top" else 8,
                     b=37 if show_legend and legend == "bottom" else 13, l=8, r=14),
         font=dict(family="Segoe UI, Arial, sans-serif", size=13, color="#333333"),
@@ -151,7 +153,14 @@ def plot(area, title, figure, *, note=None, legend=None, grid_x=False, grid_y=Fa
             subtitle(title)
         if note:
             st.caption(note)
-        st.plotly_chart(figure, width="stretch", config={"displayModeBar": False}, key=title, theme=None)
+        document = figure.to_html(
+            include_plotlyjs="cdn", full_html=False,
+            config={"displayModeBar": False, "responsive": False, "scrollZoom": False},
+        )
+        chart_frame(
+            "<style>html,body{margin:0;overflow:hidden}</style>" + document,
+            height=height, width=panel_width - 34, scrolling=False, tab_index=0,
+        )
 
 
 def matrix_table(area, title, matrix, scale, *, precision=0, font_size=18):
@@ -182,14 +191,15 @@ def matrix_table(area, title, matrix, scale, *, precision=0, font_size=18):
 
 
 def combo(area, title, data, x, count, rate, count_label, rate_label, colors, *, graduation=False):
+    categories = data[x].astype(str)
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_bar(
-        x=data[x], y=data[count], name=count_label, marker_color=colors[0], width=.52,
+        x=categories, y=data[count], name=count_label, marker_color=colors[0], width=.52,
         text=[number(value) for value in data[count]] if graduation else None,
         textposition="outside", cliponaxis=False,
     )
     fig.add_scatter(
-        x=data[x], y=data[rate], name=rate_label,
+        x=categories, y=data[rate], name=rate_label,
         mode="lines",
         line=dict(color=colors[1], width=2.5, shape="spline"), secondary_y=True,
         hovertemplate="%{x}<br>%{y:.1f}%<extra></extra>",
@@ -209,7 +219,7 @@ def combo(area, title, data, x, count, rate, count_label, rate_label, colors, *,
         limits = [low, max(low + step, upper)]
         fig.update_yaxes(range=limits, tick0=low, dtick=step, ticksuffix="%", secondary_y=True)
     if graduation:
-        for year, value in zip(data[x], data[rate]):
+        for year, value in zip(categories, data[rate]):
             if pd.notna(value):
                 fig.add_annotation(
                     x=year, y=value, yref="y2", text=f"{value:.1f}%", showarrow=False,
@@ -598,7 +608,8 @@ def main():
         with slot("nav"):
             page = st.segmented_control(
                 "Halaman", NAV, selection_mode="single", default=NAV[initial],
-                key="page", label_visibility="collapsed",
+                key="page", label_visibility="collapsed", width="stretch",
+                on_change=select_page,
             ) or NAV[initial]
         if requested_page != page:
             st.query_params["halaman"] = page
@@ -617,6 +628,11 @@ def main():
             rules.append(f".st-key-slot-{name}{{left:{x}px;top:{y}px;width:{width}px;height:{height}px;}}")
         st.html(f"<style>{stylesheet}{''.join(rules)}</style>")
         dict(zip(NAV, (overview, admissions, active_students, graduates)))[page]()
+
+
+def select_page():
+    if st.session_state.page is None:
+        st.session_state.page = st.session_state.active_page
 
 
 if __name__ == "__main__":

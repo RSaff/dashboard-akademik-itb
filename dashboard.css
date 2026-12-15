@@ -63,8 +63,10 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
 }
 
 .st-key-slot-nav > [data-testid="stElementContainer"],
-.st-key-page [data-testid="stButtonGroup"] {
+.st-key-page [data-testid="stButtonGroup"],
+.st-key-page [role="radiogroup"] {
     width: 100% !important;
+    max-width: none !important;
 }
 
 .st-key-page button[role="radio"] {
@@ -136,6 +138,24 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
 
 [class*="st-key-visual-"] > [data-testid="stElementContainer"] {
     flex-shrink: 0;
+}
+
+[class*="st-key-visual-"] > [data-testid="stElementContainer"]:has(h4),
+[class*="st-key-visual-"] > [data-testid="stElementContainer"]:has(h5) {
+    min-height: 33px;
+}
+
+[class*="st-key-visual-"] > [data-testid="stElementContainer"]:has([data-testid="stCaptionContainer"]) {
+    min-height: 21px;
+}
+
+.st-key-visual-scatter > [data-testid="stElementContainer"]:has(h4) {
+    min-height: 34px;
+}
+
+[class*="st-key-visual-"] iframe {
+    display: block;
+    border: 0;
 }
 
 [class*="st-key-visual-"] [data-testid="stCaptionContainer"] p,
