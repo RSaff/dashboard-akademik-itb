@@ -16,6 +16,7 @@ from streamlit.components.v1 import html as chart_frame
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "dashboard.sqlite3"
+CHART_TOOLTIP = (ROOT / "chart-tooltip.js").read_text(encoding="utf-8")
 NAV = ("Overview", "Pendaftar", "Aktif", "Lulus")
 BLUE = "#4F79B7"
 GRAD_BLUE = "#416DA7"
@@ -34,8 +35,8 @@ LAYOUT = {
     "Aktif": {
         "filters": (864, 72, 1026, 95), "kpis": (16, 171, 1409, 150),
         "status": (16, 334, 456, 358), "trend": (480, 334, 945, 358),
-        "scatter": (1437, 170, 471, 521), "gaps": (14, 700, 554, 365),
-        "monitor": (619, 700, 1288, 365),
+        "scatter": (1437, 170, 471, 521), "gaps": (14, 700, 670, 365),
+        "monitor": (704, 700, 1203, 365),
     },
     "Lulus": {
         "filters": (923, 70, 967, 95), "kpis": (16, 164, 1308, 124),
@@ -113,10 +114,14 @@ def percent(numerator, denominator, digits=2):
 def metrics(items, panel="standard"):
     with st.container(key=f"kpi-{panel}"):
         for column, item in zip(st.columns(len(items), gap="medium"), items):
-            label, value, *units = item
-            unit = f"<span>{escape(units[0])}</span>" if units else ""
-            column.html(f"<div class='pbi-kpi'><div class='pbi-kpi-label'>{escape(label)}</div>"
-                        f"<div class='pbi-kpi-value'>{escape(value)}{unit}</div></div>")
+            column.html(metric_markup(item))
+
+
+def metric_markup(item):
+    label, value, *units = item
+    unit = f"<span>{escape(units[0])}</span>" if units else ""
+    return (f"<div class='pbi-kpi'><div class='pbi-kpi-label'>{escape(label)}</div>"
+            f"<div class='pbi-kpi-value'>{escape(value)}{unit}</div></div>")
 
 
 def subtitle(title):
@@ -125,6 +130,10 @@ def subtitle(title):
 
 def slot(name):
     return st.container(key=f"slot-{name}")
+
+
+def chart_tooltip(*rows, heading=None, extra=()):
+    return dict(tooltip=dict(rows=rows, heading=heading, extra=extra))
 
 
 def plot(area, title, figure, *, note=None, legend=None, grid_x=False, grid_y=False, font_size=18):
@@ -144,6 +153,7 @@ def plot(area, title, figure, *, note=None, legend=None, grid_x=False, grid_y=Fa
         legend=dict(orientation="h", title_text="", font=dict(size=12), **legend_settings),
         hoverlabel=dict(namelength=-1), separators=".,",
     )
+    figure.update_traces(hovertemplate=None, hoverinfo="none")
     figure.update_xaxes(automargin=True, showgrid=grid_x, gridcolor="#ECECEC", zeroline=False)
     figure.update_yaxes(automargin=True, showgrid=grid_y, gridcolor="#ECECEC", zeroline=False)
     with slot(area), st.container(border=True, key=f"visual-{area}"):
@@ -156,6 +166,7 @@ def plot(area, title, figure, *, note=None, legend=None, grid_x=False, grid_y=Fa
         document = figure.to_html(
             include_plotlyjs="cdn", full_html=False,
             config={"displayModeBar": False, "responsive": False, "scrollZoom": False},
+            post_script=CHART_TOOLTIP,
         )
         chart_frame(
             "<style>html,body{margin:0;overflow:hidden}</style>" + document,
@@ -165,47 +176,57 @@ def plot(area, title, figure, *, note=None, legend=None, grid_x=False, grid_y=Fa
 
 def matrix_table(area, title, matrix, scale, *, precision=0, font_size=18):
     with slot(area), st.container(border=True, key=f"visual-{area}"):
-        if font_size == 15:
-            st.markdown(f"##### {title}")
-        else:
-            subtitle(title)
+        tag = "h5" if font_size == 15 else "h4"
+        title_markup = f"<{tag}>{escape(title)}</{tag}>"
         if matrix.empty:
+            st.html(title_markup)
             return
         lower, upper = matrix.min().min(), matrix.max().max()
         start, end = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in scale]
         cells = []
         for index, row in matrix.iterrows():
             values = [f"<th scope='row'>{escape(str(index))}</th>"]
-            for value in row:
+            for column, value in row.items():
                 if pd.isna(value):
                     values.append("<td></td>")
                     continue
                 amount = (value - lower) / (upper - lower) if upper > lower else .5
                 fill = ",".join(str(round(a + (b - a) * amount)) for a, b in zip(start, end))
-                values.append(f"<td style='background:rgb({fill})'>{value:.{precision}f}%</td>")
+                detail = f"{index} · {column}"
+                values.append(f"<td style='background:rgb({fill})' "
+                              f"data-pbi-tooltip='{escape(detail, quote=True)}'>{value:.{precision}f}%</td>")
             cells.append("<tr>" + "".join(values) + "</tr>")
         headers = [matrix.index.name or "", *matrix.columns]
         heading = "".join(f"<th scope='col'>{escape(str(label))}</th>" for label in headers)
-        st.html(f"<div class='pbi-table'><table><thead><tr>{heading}</tr></thead>"
+        st.html(f"{title_markup}<div class='pbi-table'><table><thead><tr>{heading}</tr></thead>"
                 f"<tbody>{''.join(cells)}</tbody></table></div>")
 
 
 def combo(area, title, data, x, count, rate, count_label, rate_label, colors, *, graduation=False):
     categories = data[x].astype(str).tolist()
     positions = list(range(len(categories)))
+    period_label = "tahun_kelulusan" if graduation else "Semester Akademik"
     fig = make_subplots(specs=[[{"secondary_y": True}]])
+    count_details = [[category] for category in categories] if graduation else [
+        [category, count_sks] for category, count_sks in zip(categories, data.kurang_sks)
+    ]
+    count_rows = [(period_label, 0), (count_label, "y", "0")]
+    rate_rows = [(period_label, 0), (rate_label, "y", "2%")]
+    if not graduation:
+        count_rows.append(("Mhs Di Bawah Target SKS", 1, "0"))
+        rate_rows.append(("Mhs Di Bawah Target SKS", 1, "0"))
     fig.add_bar(
-        x=positions, y=data[count], customdata=categories,
+        x=positions, y=data[count], customdata=count_details,
         name=count_label, marker_color=colors[0], width=.52,
         text=[number(value) for value in data[count]] if graduation else None,
         textposition="outside", cliponaxis=False,
-        hovertemplate="%{customdata}<br>%{y:,}<extra>%{fullData.name}</extra>",
+        meta=chart_tooltip(*count_rows),
     )
     fig.add_scatter(
-        x=positions, y=data[rate], customdata=categories, name=rate_label,
+        x=positions, y=data[rate], customdata=count_details, name=rate_label,
         mode="lines",
         line=dict(color=colors[1], width=2.5, shape="spline"), secondary_y=True,
-        hovertemplate="%{customdata}<br>%{y:.1f}%<extra></extra>",
+        meta=chart_tooltip(*rate_rows),
     )
     upper_count = data[count].max() if not data.empty else 0
     fig.update_xaxes(type="linear", tickangle=0, tickmode="array", tickvals=positions, ticktext=categories,
@@ -250,13 +271,13 @@ def overview():
     graduation_years = options("graduates", "tahun_kelulusan")
     semesters = options("academic", "semester_akademik")
     with first:
-        intake = st.selectbox("Tahun penerimaan", years, index=len(years) - 1)
+        intake = st.selectbox("Tahun Penerimaan", years, index=len(years) - 1)
     with second:
-        semester = st.selectbox("Semester akademik", semesters, index=len(semesters) - 1)
+        semester = st.selectbox("Semester Akademik", semesters, index=len(semesters) - 1)
     with third:
         faculty = faculty_filter("admissions")
     with fourth:
-        graduation = st.selectbox("Tahun kelulusan", graduation_years, index=len(graduation_years) - 1)
+        graduation = st.selectbox("Tahun Kelulusan", graduation_years, index=len(graduation_years) - 1)
 
     intake_filters = (faculty, ("tahun_penerimaan", [intake]))
     current_filters = (faculty, ("semester_akademik", [semester]))
@@ -275,9 +296,9 @@ def overview():
             [("Jumlah Lulusan", number(c.lulusan)), ("Jumlah Lulus Tepat Waktu", number(c.tepat_waktu))],
         ),
     ):
-        with column, st.container(border=True, key=f"journey-{label.lower()}"):
-            subtitle(label)
-            metrics(items, panel=label.lower())
+        cards = "".join(metric_markup(item) for item in items)
+        column.html(f"<section class='journey journey-{label.lower()}'>"
+                    f"<h4>{escape(label)}</h4><div class='journey-metrics'>{cards}</div></section>")
 
     fa = query("admissions", "fakultas, " + ADMISSIONS, intake_filters, "fakultas")
     fb = query("academic", "fakultas, " + ACADEMIC, current_filters, "fakultas")
@@ -293,8 +314,8 @@ def overview():
     for field, fmt in zip(score.columns[1:], ("{:.2f}%", "{:.2f}%", "{:.1f}%", "{:.2f}")):
         score[field] = score[field].map(lambda value: fmt.format(value) if pd.notna(value) else "")
     with slot("score"), st.container(border=True, key="scorecard"):
-        subtitle("Scorecard Lintas Fakultas/Sekolah")
-        st.html("<div class='pbi-table'>" + score.to_html(index=False, border=0) + "</div>")
+        st.html("<h4>Scorecard Lintas Fakultas/Sekolah</h4><div class='pbi-table'>"
+                + score.to_html(index=False, border=0) + "</div>")
 
 
 def admissions():
@@ -330,6 +351,7 @@ def admissions():
     trend = query("admissions", "tahun_penerimaan, " + ADMISSIONS, filters, "tahun_penerimaan")
     baseline = query("admissions", ADMISSIONS, (*base, ("tahun_penerimaan", [2020]))).iloc[0]
     fig = go.Figure()
+    intake_details = trend[["aplikasi", "daftar_ulang", "diterima"]]
     for field, label, color in (
         ("aplikasi", "Pendaftar", "#2469B4"),
         ("daftar_ulang", "Daftar Ulang", "#169F9A"),
@@ -338,10 +360,14 @@ def admissions():
         if pd.notna(baseline[field]) and baseline[field] > 0:
             fig.add_scatter(
                 x=trend.tahun_penerimaan, y=trend[field] / baseline[field] * 100,
-                customdata=trend[field], name=label, mode="lines+markers", line_color=color,
-                hovertemplate="%{x} · Index %{y:.1f}<br>Jumlah: %{customdata:,}",
+                customdata=intake_details, name=label, mode="lines+markers", line_color=color,
+                meta=chart_tooltip(("$series", "y", "2", True), heading="x", extra=(
+                    ("Jumlah Aplikasi", 0, "0"), ("Jumlah Daftar Ulang", 1, "0"), ("Jumlah Diterima", 2, "0"),
+                )),
             )
-    fig.update_xaxes(type="category")
+    fig.update_layout(hovermode="x")
+    fig.update_xaxes(type="category", showspikes=True, spikemode="across", spikesnap="cursor",
+                     spikecolor="#A8A8A8", spikethickness=1, spikedash="solid")
     fig.update_yaxes(title_text="Index")
     plot("trend", "Perkembangan Penerimaan (2020 = 100)", fig,
          note="Membandingkan pertumbuhan ketiga tahap dengan skala yang sama", legend="bottom", grid_y=True)
@@ -350,8 +376,12 @@ def admissions():
     summary = query("admissions", "fakultas, " + ADMISSIONS, faculty_filters, "fakultas")
     summary["tingkat"] = ratio(summary.diterima, summary.aplikasi)
     fig = px.bar(summary.sort_values("tingkat"), x="tingkat", y="fakultas",
-                 text="tingkat", hover_data=["aplikasi", "diterima"], color_discrete_sequence=[BLUE])
-    fig.update_traces(texttemplate="%{text:.2f}%", textposition="outside", cliponaxis=False)
+                 text="tingkat", custom_data=["aplikasi", "diterima"], color_discrete_sequence=[BLUE])
+    fig.update_traces(
+        texttemplate="%{text:.2f}%", textposition="outside", cliponaxis=False,
+        meta=chart_tooltip(("fakultas", "y"), ("Acceptance Rate", "x", "2%"),
+                           ("Pendaftar", 0, "0"), ("Diterima", 1, "0")),
+    )
     fig.update_xaxes(title=None, ticksuffix="%", rangemode="tozero")
     fig.update_yaxes(title=None)
     plot("faculty", "Tingkat Diterima Berdasarkan Fakultas", fig)
@@ -359,8 +389,12 @@ def admissions():
     geo = query("admissions", "provinsi_asal, " + ADMISSIONS, filters, "provinsi_asal",
                 "HAVING SUM(status_daftar_ulang)>0 ORDER BY daftar_ulang DESC, provinsi_asal LIMIT 10")
     fig = px.bar(geo.iloc[::-1], x="daftar_ulang", y="provinsi_asal", text="daftar_ulang",
-                 hover_data=["aplikasi", "diterima"], color_discrete_sequence=[BLUE])
-    fig.update_traces(texttemplate="%{text:,}", textposition="outside", cliponaxis=False)
+                 custom_data=["aplikasi", "diterima"], color_discrete_sequence=[BLUE])
+    fig.update_traces(
+        texttemplate="%{text:,}", textposition="outside", cliponaxis=False,
+        meta=chart_tooltip(("Provinsi Asal", "y"), ("Daftar Ulang", "x", "0"),
+                           ("Diterima", 1, "0"), ("Jumlah Aplikasi", 0, "0")),
+    )
     fig.update_xaxes(title=None, tickformat=",d", rangemode="tozero")
     fig.update_yaxes(title=None)
     plot("province", "Top 10 Provinsi Asal Mahasiswa Daftar Ulang", fig, grid_x=True)
@@ -370,9 +404,14 @@ def admissions():
     denom = gender.groupby("fakultas").daftar_ulang.transform("sum")
     gender["persen"] = ratio(gender.daftar_ulang, denom)
     order = gender.groupby("fakultas").daftar_ulang.sum().sort_values().index.tolist()
-    fig = px.bar(gender, x="persen", y="fakultas", color="gender", hover_data=["daftar_ulang"],
+    fig = px.bar(gender, x="persen", y="fakultas", color="gender", custom_data=["daftar_ulang", "diterima"],
                  category_orders={"gender": ["Laki-laki", "Perempuan"], "fakultas": order[::-1]},
                  color_discrete_map={"Laki-laki": "#3D68A9", "Perempuan": "#E667B9"})
+    fig.update_traces(meta=chart_tooltip(
+        ("fakultas", "y"), ("Gender", "series"), ("Daftar Ulang", 0, "0"),
+        ("Persentase", "x", "2%"), ("Diterima", 1, "0"),
+    ))
+    fig.add_vline(x=50, line_width=1.5, line_color="#9B9B9B", layer="above")
     fig.update_xaxes(title=None, ticksuffix="%", range=[0, 100], dtick=50)
     fig.update_yaxes(title=None)
     plot("gender", "Komposisi Gender Mahasiswa Baru", fig, legend="top", grid_x=True, font_size=15)
@@ -382,11 +421,12 @@ def admissions():
     deciles["persen"] = ratio(
         deciles.daftar_ulang, pd.Series(deciles.daftar_ulang.sum(), index=deciles.index)
     )
-    fig = px.bar(deciles, x="desil_ekonomi", y="persen", text="persen", hover_data=["daftar_ulang"],
+    fig = px.bar(deciles, x="desil_ekonomi", y="persen", text="persen", custom_data=["daftar_ulang"],
                  labels={"desil_ekonomi": "Desil Ekonomi", "persen": "Persentase (%)"})
     fig.update_traces(
         marker_color=["#2879C7" if value == deciles.persen.max() else "#B5C5D9" for value in deciles.persen],
         texttemplate="%{text:.1f}%", textposition="outside", cliponaxis=False,
+        meta=chart_tooltip(("Desil Ekonomi", "x"), ("% Desil Ekonomi", "y", "2%"), ("Daftar Ulang", 0, "0")),
     )
     fig.update_yaxes(ticksuffix="%", rangemode="tozero")
     fig.update_xaxes(type="category")
@@ -436,17 +476,22 @@ def active_students():
     fig = bubble_chart(
         faculty_stats, "rata_ipk", "persen", "aktif",
         [ORANGE if unit in priorities else BLUE for unit in faculty_stats.fakultas],
-        "Rata-Rata IPK", "Di Bawah Target SKS (%)", size=55,
+        "Rata-Rata IPK", "Di Bawah Target SKS (%)", size=55, detail_columns=["aktif", "kurang_sks"],
+        tooltip=chart_tooltip(("fakultas", "text"), ("Rata IPK Aktif", "x", "2"),
+                              ("% Di Bawah Target SKS", "y", "2%"), ("Mahasiswa Aktif", 0, "0"),
+                              ("Mhs Di Bawah Target SKS", 1, "0")),
     )
     fig.update_yaxes(ticksuffix="%")
     plot("scatter", "IPK dan Kesenjangan SKS Menurut Fakultas", fig,
-         note="Oranye = 3 fakultas prioritas berdasarkan IPK dan ketercapaian SKS", grid_x=True, grid_y=True)
+         note="Oranye = 3 fakultas prioritas berdasarkan IPK dan ketercapaian SKS",
+         grid_x=True, grid_y=True, font_size=15)
 
     status = query("academic", "status_akademik, COUNT(DISTINCT id_mahasiswa) AS jumlah", current,
                    "status_akademik", "ORDER BY jumlah")
     fig = px.bar(status, x="jumlah", y="status_akademik", text="jumlah")
     fig.update_traces(texttemplate="%{text:,}", textposition="outside", cliponaxis=False,
-                      marker_color=[BLUE if item == "Aktif" else "#9CA3AF" for item in status.status_akademik])
+                      marker_color=[BLUE if item == "Aktif" else "#9CA3AF" for item in status.status_akademik],
+                      meta=chart_tooltip(("Status Akademik", "y"), ("Jumlah Mahasiswa per Status", "x", "0")))
     fig.update_xaxes(visible=False, range=[0, status.jumlah.max() * 1.25] if not status.empty else None)
     fig.update_yaxes(title=None)
     plot("status", "Distribusi Status Akademik Mahasiswa", fig)
@@ -469,11 +514,11 @@ def active_students():
         monitoring_table(current)
 
 
-def bubble_chart(data, x, y, count, colors, x_label, y_label, *, size):
+def bubble_chart(data, x, y, count, colors, x_label, y_label, *, size, detail_columns, tooltip):
     fig = go.Figure(go.Scatter(
         x=data[x], y=data[y], mode="markers+text", text=data.fakultas,
         textposition="bottom center", textfont=dict(color="#424242", size=13),
-        customdata=data[count], hovertemplate="%{text}<br>%{x:.2f} · %{y:.2f}<br>Jumlah: %{customdata:,}<extra></extra>",
+        customdata=data[detail_columns], meta=tooltip,
         marker=dict(size=data[count], sizemode="area",
                     sizeref=2 * max(data[count].max(), 1) / size**2 if not data.empty else 1,
                     sizemin=5, color=colors, opacity=.75, line=dict(width=1, color="#FFFFFF")),
@@ -484,8 +529,8 @@ def bubble_chart(data, x, y, count, colors, x_label, y_label, *, size):
 
 
 def monitoring_table(current):
-    subtitle("Monitoring Mahasiswa Prioritas")
-    st.caption("Diurutkan berdasarkan selisih SKS terendah")
+    st.html("<h4>Monitoring Mahasiswa Prioritas</h4>"
+            "<p class='pbi-monitor-note'>Diurutkan berdasarkan selisih SKS terendah</p>")
     table_panel, controls = st.columns([4.6, 1], gap="medium")
     with controls:
         student_id = st.text_input("Cari id_mahasiswa", placeholder="Enter id_mahasiswa",
@@ -549,9 +594,10 @@ def graduates():
     fig = go.Figure(go.Bar(
         x=variance.Selisih, y=variance.fakultas, orientation="h", marker_color=colors,
         text=variance.Selisih, texttemplate="%{text:.1f}", textposition="outside", cliponaxis=False,
-        customdata=variance[["persen", "lulusan"]],
-        hovertemplate="%{y}<br>Selisih: %{x:.2f} poin persentase<br>"
-                      "Tepat waktu: %{customdata[0]:.1f}%<br>Jumlah Lulusan: %{customdata[1]:,}<extra></extra>",
+        customdata=variance.assign(itb=benchmark_rate)[["persen", "itb", "lulusan"]],
+        meta=chart_tooltip(("fakultas", "y"), ("Selisih Tepat Waktu vs ITB", "x", "2"),
+                           ("% Lulus Tepat Waktu", 0, "2%"), ("% Lulus Tepat Waktu ITB", 1, "2%"),
+                           ("Jumlah Lulusan", 2, "0")),
     ))
     if not variance.empty:
         max_gap = max(abs(variance.Selisih.min()), abs(variance.Selisih.max()), .2)
@@ -562,10 +608,12 @@ def graduates():
     duration = query("graduates", "lama_studi_semester, " + GRADUATES, filters, "lama_studi_semester")
     duration["persen"] = ratio(duration.tepat_waktu, duration.lulusan)
     fig = px.bar(duration, x="lama_studi_semester", y="lulusan", text="lulusan",
-                 hover_data={"persen": ":.1f"}, color_discrete_sequence=[GRAD_BLUE],
+                 custom_data=["persen"], color_discrete_sequence=[GRAD_BLUE],
                  labels={"lama_studi_semester": "Lama Studi", "lulusan": "Jumlah Lulusan",
                          "persen": "Lulus Tepat Waktu (%)"})
-    fig.update_traces(texttemplate="%{text:,}", textposition="outside", cliponaxis=False, width=.51)
+    fig.update_traces(texttemplate="%{text:,}", textposition="outside", cliponaxis=False, width=.51,
+                      meta=chart_tooltip(("Lama Studi", "x", "0"), ("Jumlah Lulusan", "y", "0"),
+                                         ("% Lulus Tepat Waktu", 0, "2%")))
     fig.update_xaxes(type="category")
     fig.update_yaxes(visible=False, range=[0, duration.lulusan.max() * 1.2] if not duration.empty else None)
     plot("duration", "Distribusi Lama Studi Mahasiswa", fig)
@@ -573,7 +621,10 @@ def graduates():
     fig = bubble_chart(
         summary, "rata_lama", "rata_ipk", "lulusan",
         [ORANGE if average > 8 else "#4186D4" for average in summary.rata_lama],
-        "Lama Studi (Semester)", "IPK Akhir", size=45,
+        "Lama Studi (Semester)", "IPK Akhir", size=45, detail_columns=["lulusan", "persen"],
+        tooltip=chart_tooltip(("fakultas", "text"), ("Rata Lama Studi", "x", "2"),
+                              ("Rata IPK Akhir", "y", "2"), ("Jumlah Lulusan", 0, "0"),
+                              ("% Lulus Tepat Waktu", 1, "2%")),
     )
     fig.update_yaxes(dtick=.1)
     plot("scatter", "Lama Studi dan IPK Akhir AntarFakultas", fig,
@@ -590,6 +641,8 @@ def graduates():
     fig.update_traces(
         texttemplate="%{text:.2s}", textposition="inside", insidetextanchor="middle",
         textfont_color="#FFFFFF", width=.58,
+        meta=chart_tooltip(("tahun_kelulusan", "x"), ("Predikat Kelulusan", "series"),
+                           ("Jumlah Lulusan", "y", "0")),
     )
     fig.update_layout(uniformtext=dict(minsize=12, mode="hide"))
     fig.update_xaxes(type="category", title=None)
