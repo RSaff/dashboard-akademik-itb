@@ -494,7 +494,7 @@ def active_students():
                       meta=chart_tooltip(("Status Akademik", "y"), ("Jumlah Mahasiswa per Status", "x", "0")))
     fig.update_xaxes(visible=False, range=[0, status.jumlah.max() * 1.25] if not status.empty else None)
     fig.update_yaxes(title=None)
-    plot("status", "Distribusi Status Akademik Mahasiswa", fig)
+    plot("status", "Distribusi Status Akademik Mahasiswa", fig, font_size=15)
 
     trend = query("academic", "semester_akademik, urutan_periode, " + ACADEMIC, selection,
                   "urutan_periode, semester_akademik", "ORDER BY urutan_periode")

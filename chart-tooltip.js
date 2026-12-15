@@ -69,7 +69,8 @@
         tooltip.style.top = Math.max(7, Math.min(y - 16, viewport.innerHeight - height - 7)) + "px";
     };
     chart.on("plotly_hover", ({points, event}) => {
-        const items = points.filter(point => point.data.meta?.tooltip);
+        const items = points.filter(point => point.data.meta?.tooltip)
+            .sort((a, b) => a.curveNumber - b.curveNumber);
         if (!items.length) return;
         const first = items[0];
         const spec = first.data.meta.tooltip;

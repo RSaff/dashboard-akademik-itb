@@ -22,7 +22,7 @@ python -m streamlit run app.py
 
 ## Bagikan lewat Streamlit Community Cloud
 
-1. Buat repositori GitHub dan masukkan `app.py`, `requirements.txt`, `logo-itb.png`, `dashboard.css`, dan basis data (`dashboard.sqlite3.gz` atau `dashboard.sqlite3`) di direktori utamanya.
+1. Buat repositori GitHub dan masukkan `app.py`, `requirements.txt`, `logo-itb.png`, `dashboard.css`, `chart-tooltip.js`, dan basis data (`dashboard.sqlite3.gz` atau `dashboard.sqlite3`) di direktori utamanya.
 2. Buka [Streamlit Community Cloud](https://share.streamlit.io/) dan hubungkan akun GitHub. Pilih **Create app**, lalu pilih repositori, branch, dan `app.py` sebagai **Main file path**.
 3. Uji empat halaman lewat URL aplikasi. Jika akses dibuat publik, buka tautan lewat jendela privat untuk memastikan evaluator dapat masuk tanpa akun.
 

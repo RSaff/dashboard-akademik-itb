@@ -156,6 +156,7 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
 }
 
 .st-key-visual-scatter h5 { white-space: nowrap; font-size: 18px; }
+.st-key-visual-status h5 { white-space: nowrap; font-size: 18px; }
 
 [class*="st-key-visual-"] iframe {
     display: block;
@@ -251,5 +252,8 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
 .st-key-visual-ukt .pbi-table { font-size: 14px; }
 .st-key-visual-ukt .pbi-table th, .st-key-visual-ukt .pbi-table td { padding-inline: 5px; }
 .st-key-monitoring > [data-testid="stElementContainer"]:has(h4) { min-height: 55px; flex-shrink: 0; }
+.st-key-slot-monitor .st-key-monitoring { box-sizing: border-box; height: 365px; }
+.st-key-monitoring h4 { margin: 0; }
 .pbi-monitor-note { margin: 5px 0 8px; color: #333; font: 400 15px/1.1 var(--itb-font); }
 .st-key-monitoring [data-testid="stButtonGroup"] button { background: #D97745; color: #fff; white-space: normal; }
+.st-key-monitoring [role="radiogroup"] { flex-direction: column; align-items: stretch; }
