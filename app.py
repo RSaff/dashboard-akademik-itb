@@ -99,13 +99,15 @@ def subtitle(title):
 
 
 def plot(title, figure, height=245):
+    show_legend = len(figure.data) > 1
     figure.update_layout(
         height=height,
-        margin=dict(t=5, b=8, l=6, r=6),
+        margin=dict(t=44 if show_legend else 5, b=8, l=6, r=6),
         font=dict(family="Segoe UI, Arial, sans-serif", size=11, color="#40546D"),
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FFFFFF",
-        legend=dict(orientation="h", yanchor="top", y=-0.22, title_text="", font=dict(size=10)),
+        legend=dict(orientation="h", yanchor="bottom", y=1.025, x=0, title_text="",
+                    font=dict(size=10), maxheight=39),
         hoverlabel=dict(namelength=-1),
     )
     figure.update_xaxes(automargin=True, gridcolor="#E8EEF6", zerolinecolor="#D5E0ED")

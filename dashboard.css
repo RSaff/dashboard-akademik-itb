@@ -17,7 +17,7 @@
 
 [data-testid="stMainBlockContainer"] {
     max-width: 1920px;
-    padding: 3rem clamp(0.9rem, 1.6vw, 1.875rem) 2rem;
+    padding: 4.25rem clamp(0.9rem, 1.6vw, 1.875rem) 2rem;
 }
 
 .st-key-report-header {
@@ -50,10 +50,10 @@
     font-weight: 650;
 }
 
-.st-key-report-header [role="radio"][aria-checked="true"] {
-    background: var(--itb-navy);
-    border-color: var(--itb-navy);
-    color: #fff;
+.st-key-page button[role="radio"][aria-checked="true"] {
+    background: var(--itb-navy) !important;
+    border-color: var(--itb-navy) !important;
+    color: #fff !important;
 }
 
 .st-key-report-header [role="radio"][aria-checked="true"] p {
