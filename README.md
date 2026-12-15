@@ -9,7 +9,7 @@ Versi Streamlit dari laporan Power BI **Dashboard Akademik ITB** untuk evaluasi 
 | Aktif | IPK dan kesenjangan SKS menurut fakultas, serta tabel Monitoring Mahasiswa Prioritas |
 | Lulus | Distribusi lama studi mahasiswa |
 
-Filter di atas setiap halaman mengubah data yang ditampilkan. Arahkan kursor ke grafik untuk melihat rincian nilai. Pada halaman Aktif, kartu, scatter plot, heatmap, dan tabel monitoring memakai semester terpilih. Grafik tren tetap memperlihatkan seluruh riwayat semester dengan filter angkatan, fakultas, dan prodi yang sama. Tabel monitoring menampilkan mahasiswa di bawah target SKS secara default. Matikan pilihan tersebut untuk mencari semua mahasiswa aktif pada semester terpilih.
+Filter di atas setiap halaman mengubah data yang ditampilkan. Arahkan kursor ke grafik untuk melihat rincian nilai. Pada halaman Aktif, kartu, scatter plot, heatmap, dan tabel monitoring memakai semester terpilih. Grafik tren tetap memperlihatkan seluruh riwayat semester dengan filter angkatan, fakultas, dan prodi yang sama. Tabel monitoring mengurutkan mahasiswa aktif dari selisih SKS terendah. Pada halaman Lulus, filter tahun tidak diterapkan pada grafik tren kelulusan dan komposisi predikat, sesuai interaksi di laporan Power BI.
 
 ## Jalankan di komputer
 
@@ -22,7 +22,7 @@ python -m streamlit run app.py
 
 ## Bagikan lewat Streamlit Community Cloud
 
-1. Buat repositori GitHub dan masukkan `app.py`, `requirements.txt`, `logo-itb.png`, dan basis data (`dashboard.sqlite3.gz` atau `dashboard.sqlite3`) di direktori utamanya.
+1. Buat repositori GitHub dan masukkan `app.py`, `requirements.txt`, `logo-itb.png`, `dashboard.css`, dan basis data (`dashboard.sqlite3.gz` atau `dashboard.sqlite3`) di direktori utamanya.
 2. Buka [Streamlit Community Cloud](https://share.streamlit.io/) dan hubungkan akun GitHub. Pilih **Create app**, lalu pilih repositori, branch, dan `app.py` sebagai **Main file path**.
 3. Uji empat halaman lewat URL aplikasi. Jika akses dibuat publik, buka tautan lewat jendela privat untuk memastikan evaluator dapat masuk tanpa akun.
 

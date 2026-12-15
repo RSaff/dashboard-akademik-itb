@@ -62,6 +62,11 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
     width: 100%;
 }
 
+.st-key-slot-nav > [data-testid="stElementContainer"],
+.st-key-page [data-testid="stButtonGroup"] {
+    width: 100% !important;
+}
+
 .st-key-page button[role="radio"] {
     flex: 1 1 0;
     height: 58px;
@@ -70,6 +75,7 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
     border-radius: 13px;
     color: var(--itb-navy);
     font: 700 17px/1 var(--itb-font);
+    padding-inline: 8px;
 }
 
 .st-key-page button[role="radio"][aria-checked="true"] {
@@ -94,10 +100,13 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
     color: #242424;
 }
 
-.st-key-slot-filters [data-baseweb="tag"] {
-    background: #E5E5E5;
-    color: #242424;
+.st-key-slot-filters [data-tag] {
+    background: #D7D7D7 !important;
+    color: #242424 !important;
+    border-radius: 1px;
 }
+
+.st-key-slot-filters [data-tag] > span { color: inherit; }
 
 [class*="st-key-visual-"], .st-key-scorecard, .st-key-monitoring, [class*="st-key-journey-"] {
     height: 100%;
@@ -123,6 +132,10 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
     padding: 0;
     color: #1A1A1A;
     font: 700 20px/1.15 var(--itb-font);
+}
+
+[class*="st-key-visual-"] > [data-testid="stElementContainer"] {
+    flex-shrink: 0;
 }
 
 [class*="st-key-visual-"] [data-testid="stCaptionContainer"] p,

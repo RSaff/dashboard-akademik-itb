@@ -134,7 +134,7 @@ def plot(area, title, figure, *, note=None, legend=None, grid_x=False, grid_y=Fa
     )
     show_legend = bool(legend and len(figure.data) > 1)
     figure.update_layout(
-        height=height - (73 if note else 51),
+        height=height - (89 if note else 66),
         margin=dict(t=23 if show_legend and legend == "top" else 8,
                     b=37 if show_legend and legend == "bottom" else 13, l=8, r=14),
         font=dict(family="Segoe UI, Arial, sans-serif", size=13, color="#333333"),
@@ -190,9 +190,7 @@ def combo(area, title, data, x, count, rate, count_label, rate_label, colors, *,
     )
     fig.add_scatter(
         x=data[x], y=data[rate], name=rate_label,
-        mode="lines+text" if graduation else "lines",
-        text=[f"{value:.1f}%" if pd.notna(value) else "" for value in data[rate]],
-        textposition="bottom center", textfont=dict(size=12, color="#5F574B"),
+        mode="lines",
         line=dict(color=colors[1], width=2.5, shape="spline"), secondary_y=True,
         hovertemplate="%{x}<br>%{y:.1f}%<extra></extra>",
     )
@@ -207,8 +205,17 @@ def combo(area, title, data, x, count, rate, count_label, rate_label, colors, *,
         step = 10 if graduation else 2
         low = max(0, (int(rates.min()) // step) * step - (step if not graduation else 0))
         high = min(100, (int(rates.max()) // step + 1) * step)
-        limits = [low, max(low + step, high)]
-        fig.update_yaxes(range=limits, dtick=step, ticksuffix="%", secondary_y=True)
+        upper = min(102, high + 2) if graduation else high
+        limits = [low, max(low + step, upper)]
+        fig.update_yaxes(range=limits, tick0=low, dtick=step, ticksuffix="%", secondary_y=True)
+    if graduation:
+        for year, value in zip(data[x], data[rate]):
+            if pd.notna(value):
+                fig.add_annotation(
+                    x=year, y=value, yref="y2", text=f"{value:.1f}%", showarrow=False,
+                    yshift=-11, bgcolor="rgba(255,255,255,.82)", borderpad=1,
+                    font=dict(size=12, color="#4B4B4B"),
+                )
     plot(area, title, fig, legend="bottom" if graduation else "top", grid_y=not graduation)
 
 
@@ -554,6 +561,7 @@ def graduates():
         [ORANGE if average > 8 else "#4186D4" for average in summary.rata_lama],
         "Lama Studi (Semester)", "IPK Akhir", size=45,
     )
+    fig.update_yaxes(dtick=.1)
     plot("scatter", "Lama Studi dan IPK Akhir AntarFakultas", fig,
          note="orange = lulus lebih dari 8 semester", grid_x=True, grid_y=True)
 
