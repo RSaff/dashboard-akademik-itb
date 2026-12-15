@@ -480,7 +480,8 @@ def graduates():
 
 def main():
     st.set_page_config(page_title="Dashboard Akademik ITB", layout="wide")
-    st.html(str(ROOT / "dashboard.css"))
+    stylesheet = (ROOT / "dashboard.css").read_text(encoding="utf-8")
+    st.html(f"<style>{stylesheet}</style>")
     if not DB.is_file() and not DB.with_suffix(".sqlite3.gz").is_file():
         st.error("Basis data dashboard belum tersedia. Lihat README.md di paket proyek.")
         st.stop()
