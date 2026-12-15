@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    body { color: #242424; background: #fff; font-family: "Segoe UI", Arial, sans-serif; }
+    .monitoring { height: 100%; display: flex; flex-direction: column; padding: 12px 12px 7px; }
+    h4 { margin: 0; color: #1a1a1a; font-size: 24px; line-height: 1.2; }
+    p { margin: 3px 0 5px; font-size: 15px; line-height: 1.2; }
+    .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 12px; }
+    .rows { min-width: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #b8b8b8 transparent; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+    thead { position: sticky; z-index: 1; top: 0; background: #fff; }
+    th { height: 46px; padding: 0; text-align: left; vertical-align: top; font-size: 16px; }
+    th button { width: 100%; height: 46px; padding: 5px 4px 12px; position: relative; border: 0; text-align: inherit;
+                color: inherit; background: none; font: 700 16px "Segoe UI", Arial, sans-serif; white-space: nowrap;
+                overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+    th[aria-sort] button::after { content: ""; position: absolute; left: 5px; bottom: 4px; border: 5px solid transparent;
+                                 border-bottom: 0; border-top-color: #687970; }
+    th[aria-sort="ascending"] button::after { transform: rotate(180deg); }
+    td { height: 28px; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+         font: 600 14.67px/28px "Segoe UI Semibold", "Segoe UI", Arial, sans-serif; }
+    td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+    td.negative { color: #C55A4A; }
+    tbody tr:not(.spacer):hover { background: #E9E9E9; }
+    tbody td:hover { background: #DADADA; }
+    tr.spacer td { padding: 0; line-height: 0; pointer-events: none; }
+    .controls { padding-top: 1px; display: flex; flex-direction: column; gap: 6px; }
+    .search { height: 38px; display: grid; grid-template-columns: 33px minmax(0, 1fr) 31px;
+              border: 1px solid #DDD; border-radius: 2px; background: #fff; margin-bottom: 7px; }
+    .search button, .search input { min-width: 0; border: 0; background: transparent; font: inherit; color: #444; }
+    .search input { font: 400 13px "Segoe UI", Arial, sans-serif; padding: 0 2px; }
+    .search input::placeholder { color: #666; opacity: 1; }
+    .search button { cursor: pointer; }
+    .search button:hover { background: #F2F2F2; }
+    .search button[type="submit"] { font-size: 23px; color: #767676; line-height: 1; }
+    .search .operator { position: relative; display: flex; }
+    .search .operator > button { flex: 1; font-size: 14px; }
+    .operator-menu { position: absolute; top: 100%; right: -8px; width: 215px; padding: 4px 0;
+                     z-index: 3; background: #fff; border: 1px solid #E3E3E3; box-shadow: 0 3px 10px #0002; }
+    .operator-menu button { display: block; width: 100%; padding: 7px 10px; text-align: left; font-size: 14px; }
+    .operator-menu button[aria-checked="true"] { background: #ECECEC; }
+    .status-button { display: block; width: 100%; min-height: 48px; padding: 4px 4px; border: 0;
+                     border-radius: 3px; background: #E8EEF6; color: #234A7B; cursor: pointer;
+                     font: 400 17.33px/1.15 "Segoe UI", Arial, sans-serif; }
+    .status-button:hover { background: #D5E3F2; }
+    .status-button[aria-pressed="true"] { background: #D97745; color: #fff; font-weight: 600; }
+    .status-button[aria-pressed="true"]:hover { background: #D97745; }
+    .status-button:active { box-shadow: inset 0 0 0 2px #234A7B33; }
+    button:focus-visible, input:focus-visible, .rows:focus-visible { outline: 2px solid #234A7B; outline-offset: -2px; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+<section class="monitoring" aria-labelledby="monitoring-title">
+    <h4 id="monitoring-title">Monitoring Mahasiswa Prioritas</h4>
+    <p>Diurutkan berdasarkan selisih SKS terendah</p>
+    <div class="layout">
+        <div class="rows" tabindex="0" role="region" aria-label="Tabel mahasiswa prioritas">
+            <table aria-labelledby="monitoring-title">
+                <colgroup>
+                    <col style="width:11%"><col style="width:26%"><col style="width:8%">
+                    <col style="width:5%"><col style="width:11%"><col style="width:9%">
+                    <col style="width:9%"><col style="width:21%">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th scope="col"><button type="button">ID Mahasiswa</button></th>
+                        <th scope="col"><button type="button">Program Studi</button></th>
+                        <th scope="col"><button type="button">Angkatan</button></th>
+                        <th scope="col"><button type="button">IPK</button></th>
+                        <th scope="col"><button type="button">SKS Kumulatif</button></th>
+                        <th scope="col"><button type="button">Target SKS</button></th>
+                        <th scope="col" aria-sort="ascending"><button type="button">Selisih SKS</button></th>
+                        <th scope="col"><button type="button">Status Masa Studi</button></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div class="controls">
+            <form class="search" role="search" autocomplete="off">
+                <div class="operator">
+                    <button type="button" aria-label="Operator pencarian: Contains any"
+                            aria-haspopup="menu" aria-expanded="false">⌄</button>
+                    <div class="operator-menu" role="menu" hidden>
+                        <button type="button" role="menuitemradio" data-mode="contains-all">Contains all</button>
+                        <button type="button" role="menuitemradio" data-mode="contains-any" aria-checked="true">Contains any</button>
+                        <button type="button" role="menuitemradio" data-mode="contains-none">Does not contain any</button>
+                        <button type="button" role="menuitemradio" data-mode="starts-any">Starts with any</button>
+                        <button type="button" role="menuitemradio" data-mode="starts-none">Does not start with any</button>
+                        <button type="button" role="menuitemradio" data-mode="is-any">Is any</button>
+                        <button type="button" role="menuitemradio" data-mode="is-none">Is not any</button>
+                    </div>
+                </div>
+                <input type="search" aria-label="Cari ID Mahasiswa" placeholder="Enter id_mahasiswa">
+                <button type="submit" aria-label="Terapkan pencarian">→</button>
+            </form>
+            <button type="button" class="status-button" aria-pressed="true">Dalam Masa Studi Standar</button>
+            <button type="button" class="status-button" aria-pressed="true">Melewati Masa Studi Standar</button>
+        </div>
+    </div>
+    <output class="visually-hidden" aria-live="polite"></output>
+</section>
+<script id="monitoring-data" type="application/json">__MONITORING_DATA__</script>
+<script>
+    const students = JSON.parse(document.getElementById("monitoring-data").textContent);
+    const rows = document.querySelector(".rows");
+    const table = rows.querySelector("table");
+    const body = rows.querySelector("tbody");
+    const headers = [...rows.querySelectorAll("thead th")];
+    const controls = [...document.querySelectorAll(".status-button")];
+    const search = document.querySelector(".search");
+    const searchField = search.querySelector("input");
+    const operator = document.querySelector(".operator > button");
+    const operatorMenu = document.querySelector(".operator-menu");
+    const live = document.querySelector("output");
+    const storageKey = "dashboard-akademik-itb:monitoring";
+    const rowHeight = 28;
+    const collator = new Intl.Collator("id-ID", {numeric: true});
+    const enabled = new Set(controls.map(button => button.textContent));
+    let mode = "contains-any";
+    let terms = [];
+    let sortIndex = 6;
+    let descending = false;
+    let filtered = [];
+    let scheduled = false;
+
+    function restore() {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem(storageKey));
+            if (!saved) return;
+            if (Array.isArray(saved.enabled)) {
+                enabled.clear();
+                for (const status of saved.enabled) enabled.add(status);
+            }
+            if (operatorMenu.querySelector('[data-mode="' + CSS.escape(saved.mode || "") + '"]')) mode = saved.mode;
+            if (Array.isArray(saved.terms)) terms = saved.terms;
+            if (Number.isInteger(saved.sortIndex) && saved.sortIndex >= 0 && saved.sortIndex < headers.length) {
+                sortIndex = saved.sortIndex;
+            }
+            descending = saved.descending === true;
+        } catch {
+            // Default to the report state when browser storage is unavailable.
+        }
+    }
+
+    function save() {
+        try {
+            sessionStorage.setItem(storageKey, JSON.stringify({
+                enabled: [...enabled], mode, terms, sortIndex, descending,
+            }));
+        } catch {
+            // Interactions still work for the current view.
+        }
+    }
+
+    function matches(id) {
+        if (!terms.length) return true;
+        const value = id.toLowerCase();
+        switch (mode) {
+            case "contains-all": return terms.every(term => value.includes(term));
+            case "contains-none": return !terms.some(term => value.includes(term));
+            case "starts-any": return terms.some(term => value.startsWith(term));
+            case "starts-none": return !terms.some(term => value.startsWith(term));
+            case "is-any": return terms.includes(value);
+            case "is-none": return !terms.includes(value);
+            default: return terms.some(term => value.includes(term));
+        }
+    }
+
+    function compare(a, b) {
+        const first = a[sortIndex];
+        const second = b[sortIndex];
+        const order = typeof first === "number" && typeof second === "number"
+            ? first - second : collator.compare(first ?? "", second ?? "");
+        return (descending ? -order : order) || collator.compare(a[0], b[0]);
+    }
+
+    function spacer(fragment, count) {
+        if (!count) return;
+        const element = document.createElement("tr");
+        element.className = "spacer";
+        element.setAttribute("aria-hidden", "true");
+        const cell = element.insertCell();
+        cell.colSpan = headers.length;
+        cell.style.height = (count * rowHeight) + "px";
+        fragment.append(element);
+    }
+
+    function render() {
+        const first = Math.max(0, Math.floor(rows.scrollTop / rowHeight) - 5);
+        const end = Math.min(filtered.length, first + Math.ceil(rows.clientHeight / rowHeight) + 12);
+        const fragment = document.createDocumentFragment();
+        spacer(fragment, first);
+        for (let index = first; index < end; index++) {
+            const row = document.createElement("tr");
+            row.setAttribute("aria-rowindex", index + 2);
+            filtered[index].forEach((value, column) => {
+                const cell = row.insertCell();
+                cell.textContent = column === 3 && typeof value === "number" ? value.toFixed(2) : (value ?? "");
+                if (column >= 2 && column <= 6) cell.classList.add("numeric");
+                if (column === 6 && typeof value === "number" && value >= -9999 && value < 0) {
+                    cell.classList.add("negative");
+                }
+                if (column === 1 || column === 7) cell.title = cell.textContent;
+            });
+            fragment.append(row);
+        }
+        spacer(fragment, filtered.length - end);
+        body.replaceChildren(fragment);
+    }
+
+    function update() {
+        filtered = students.filter(student => enabled.has(student[7]) && matches(student[0])).sort(compare);
+        for (const button of controls) button.setAttribute("aria-pressed", enabled.has(button.textContent));
+        for (const button of operatorMenu.querySelectorAll("button")) {
+            button.setAttribute("aria-checked", button.dataset.mode === mode);
+            if (button.dataset.mode === mode) operator.setAttribute("aria-label", "Operator pencarian: " + button.textContent);
+        }
+        headers.forEach((header, index) => {
+            if (sortIndex === index) header.setAttribute("aria-sort", descending ? "descending" : "ascending");
+            else header.removeAttribute("aria-sort");
+        });
+        table.setAttribute("aria-rowcount", filtered.length + 1);
+        live.value = filtered.length + " mahasiswa";
+        rows.scrollTop = 0;
+        render();
+        save();
+    }
+
+    function toggleMenu(open, focus = false) {
+        operatorMenu.hidden = !open;
+        operator.setAttribute("aria-expanded", open);
+        if (focus) (open ? operatorMenu.querySelector('[aria-checked="true"]') : operator)?.focus();
+    }
+
+    controls.forEach(button => button.addEventListener("click", () => {
+        const status = button.textContent;
+        if (enabled.has(status)) enabled.delete(status);
+        else enabled.add(status);
+        update();
+    }));
+    headers.forEach((header, index) => header.querySelector("button").addEventListener("click", () => {
+        descending = sortIndex === index && !descending;
+        sortIndex = index;
+        update();
+    }));
+    operator.addEventListener("click", () => toggleMenu(operatorMenu.hidden, true));
+    operatorMenu.addEventListener("click", event => {
+        const button = event.target.closest("[data-mode]");
+        if (!button) return;
+        mode = button.dataset.mode;
+        toggleMenu(false, true);
+        update();
+    });
+    document.addEventListener("pointerdown", event => {
+        if (!event.target.closest(".operator")) toggleMenu(false);
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !operatorMenu.hidden) toggleMenu(false, true);
+    });
+    search.addEventListener("submit", event => {
+        event.preventDefault();
+        terms = searchField.value.toLowerCase().split(/[,;\s]+/).filter(Boolean);
+        update();
+    });
+    searchField.addEventListener("search", () => {
+        if (!searchField.value) {
+            terms = [];
+            update();
+        }
+    });
+    rows.addEventListener("scroll", () => {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(() => {
+            scheduled = false;
+            render();
+        });
+    }, {passive: true});
+    restore();
+    searchField.value = terms.join(", ");
+    update();
+</script>

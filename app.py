@@ -11,12 +11,13 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
-from streamlit.components.v1 import html as chart_frame
+from streamlit.components.v1 import html as render_frame
 
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "dashboard.sqlite3"
 CHART_TOOLTIP = (ROOT / "chart-tooltip.js").read_text(encoding="utf-8")
+MONITORING_TEMPLATE = (ROOT / "monitoring.html").read_text(encoding="utf-8")
 NAV = ("Overview", "Pendaftar", "Aktif", "Lulus")
 BLUE = "#4F79B7"
 GRAD_BLUE = "#416DA7"
@@ -168,7 +169,7 @@ def plot(area, title, figure, *, note=None, legend=None, grid_x=False, grid_y=Fa
             config={"displayModeBar": False, "responsive": False, "scrollZoom": False},
             post_script=CHART_TOOLTIP,
         )
-        chart_frame(
+        render_frame(
             "<style>html,body{margin:0;overflow:hidden}</style>" + document,
             height=height, width=panel_width - 34, scrolling=False, tab_index=0,
         )
@@ -510,7 +511,7 @@ def active_students():
     matrix.index.name = "Fakultas"
     matrix_table("gaps", "Kesenjangan SKS Menurut Fakultas dan Angkatan", matrix, ("#F8E9E2", "#D97745"))
 
-    with slot("monitor"), st.container(border=True, key="monitoring"):
+    with slot("monitor"), st.container(key="monitoring"):
         monitoring_table(current)
 
 
@@ -529,30 +530,17 @@ def bubble_chart(data, x, y, count, colors, x_label, y_label, *, size, detail_co
 
 
 def monitoring_table(current):
-    st.html("<h4>Monitoring Mahasiswa Prioritas</h4>"
-            "<p class='pbi-monitor-note'>Diurutkan berdasarkan selisih SKS terendah</p>")
-    table_panel, controls = st.columns([4.6, 1], gap="medium")
-    with controls:
-        student_id = st.text_input("Cari id_mahasiswa", placeholder="Enter id_mahasiswa",
-                                   label_visibility="collapsed").strip()
-        study_status = st.segmented_control(
-            "Status Masa Studi", options("academic", "status_masa_studi"), label_visibility="collapsed",
-        )
-    monitoring = (*current, ("is_aktif", [1]), ("status_masa_studi", [study_status] if study_status else []))
     table = query(
         "academic", "id_mahasiswa, program_studi, angkatan, ipk, sks_kumulatif, "
         "target_sks, selisih_sks, status_masa_studi",
-        monitoring, tail="ORDER BY selisih_sks, id_mahasiswa",
+        (*current, ("is_aktif", [1])), tail="ORDER BY selisih_sks, id_mahasiswa",
     )
-    if student_id:
-        table = table[table.id_mahasiswa.str.contains(student_id, case=False, regex=False)]
-    with table_panel:
-        table = table.set_axis(
-            ["ID Mahasiswa", "Program Studi", "Angkatan", "IPK", "SKS Kumulatif",
-             "Target SKS", "Selisih SKS", "Status Masa Studi"], axis=1,
-        )
-        st.dataframe(table, hide_index=True, width="stretch", height=275, row_height=27,
-                     column_config={"IPK": st.column_config.NumberColumn(format="%.2f")})
+    data = table.to_json(orient="values", force_ascii=False).replace("<", "\\u003c")
+    _, _, width, height = LAYOUT["Aktif"]["monitor"]
+    render_frame(
+        MONITORING_TEMPLATE.replace("__MONITORING_DATA__", data),
+        width=width - 2, height=height - 2, scrolling=False, tab_index=0,
+    )
 
 
 def graduates():

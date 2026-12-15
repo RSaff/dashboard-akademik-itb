@@ -112,7 +112,7 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
 
 .st-key-slot-filters [data-tag] > span { color: inherit; }
 
-[class*="st-key-visual-"], .st-key-scorecard, .st-key-monitoring {
+[class*="st-key-visual-"], .st-key-scorecard {
     height: 100%;
     background: #fff;
     border: 1px solid var(--itb-border);
@@ -126,7 +126,7 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
     border-color: transparent;
 }
 
-[class*="st-key-visual-"] h4, .st-key-scorecard h4, .st-key-monitoring h4 {
+[class*="st-key-visual-"] h4, .st-key-scorecard h4 {
     color: #1A1A1A;
     font: 700 24px/1.15 var(--itb-font);
     padding: 0;
@@ -163,8 +163,7 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
     border: 0;
 }
 
-[class*="st-key-visual-"] [data-testid="stCaptionContainer"] p,
-.st-key-monitoring [data-testid="stCaptionContainer"] p {
+[class*="st-key-visual-"] [data-testid="stCaptionContainer"] p {
     color: #333;
     font: 400 15px/1.1 var(--itb-font);
 }
@@ -251,9 +250,5 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
 .st-key-visual-ukt h5, .st-key-visual-ukt .pbi-table th { white-space: nowrap; }
 .st-key-visual-ukt .pbi-table { font-size: 14px; }
 .st-key-visual-ukt .pbi-table th, .st-key-visual-ukt .pbi-table td { padding-inline: 5px; }
-.st-key-monitoring > [data-testid="stElementContainer"]:has(h4) { min-height: 55px; flex-shrink: 0; }
-.st-key-slot-monitor .st-key-monitoring { box-sizing: border-box; height: 365px; }
-.st-key-monitoring h4 { margin: 0; }
-.pbi-monitor-note { margin: 5px 0 8px; color: #333; font: 400 15px/1.1 var(--itb-font); }
-.st-key-monitoring [data-testid="stButtonGroup"] button { background: #D97745; color: #fff; white-space: normal; }
-.st-key-monitoring [role="radiogroup"] { flex-direction: column; align-items: stretch; }
+.st-key-monitoring { background: #FFF; border: 1px solid var(--itb-border); border-radius: 7px; overflow: hidden; }
+.st-key-monitoring iframe { display: block; border: 0; }
