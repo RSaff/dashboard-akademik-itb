@@ -191,21 +191,25 @@ def matrix_table(area, title, matrix, scale, *, precision=0, font_size=18):
 
 
 def combo(area, title, data, x, count, rate, count_label, rate_label, colors, *, graduation=False):
-    categories = data[x].astype(str)
+    categories = data[x].astype(str).tolist()
+    positions = list(range(len(categories)))
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_bar(
-        x=categories, y=data[count], name=count_label, marker_color=colors[0], width=.52,
+        x=positions, y=data[count], customdata=categories,
+        name=count_label, marker_color=colors[0], width=.52,
         text=[number(value) for value in data[count]] if graduation else None,
         textposition="outside", cliponaxis=False,
+        hovertemplate="%{customdata}<br>%{y:,}<extra>%{fullData.name}</extra>",
     )
     fig.add_scatter(
-        x=categories, y=data[rate], name=rate_label,
+        x=positions, y=data[rate], customdata=categories, name=rate_label,
         mode="lines",
         line=dict(color=colors[1], width=2.5, shape="spline"), secondary_y=True,
-        hovertemplate="%{x}<br>%{y:.1f}%<extra></extra>",
+        hovertemplate="%{customdata}<br>%{y:.1f}%<extra></extra>",
     )
     upper_count = data[count].max() if not data.empty else 0
-    fig.update_xaxes(type="category", tickangle=0)
+    fig.update_xaxes(type="linear", tickangle=0, tickmode="array", tickvals=positions, ticktext=categories,
+                     range=[-.53, len(positions) - .47] if positions else None)
     fig.update_yaxes(
         visible=not graduation, range=[0, upper_count * 1.2] if upper_count > 0 else None,
         tickformat="~s", secondary_y=False,
@@ -219,10 +223,10 @@ def combo(area, title, data, x, count, rate, count_label, rate_label, colors, *,
         limits = [low, max(low + step, upper)]
         fig.update_yaxes(range=limits, tick0=low, dtick=step, ticksuffix="%", secondary_y=True)
     if graduation:
-        for year, value in zip(categories, data[rate]):
+        for position, value in zip(positions, data[rate]):
             if pd.notna(value):
                 fig.add_annotation(
-                    x=year, y=value, yref="y2", text=f"{value:.1f}%", showarrow=False,
+                    x=position, y=value, yref="y2", text=f"{value:.1f}%", showarrow=False,
                     yshift=-11, bgcolor="rgba(255,255,255,.82)", borderpad=1,
                     font=dict(size=12, color="#4B4B4B"),
                 )
