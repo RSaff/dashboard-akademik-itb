@@ -15,8 +15,13 @@ from plotly.subplots import make_subplots
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "dashboard.sqlite3"
 NAV = ("Overview", "Pendaftar", "Aktif", "Lulus")
-BLUE, ORANGE, GREEN = "#1766A2", "#B45325", "#16745A"
-COLORS = [BLUE, ORANGE, GREEN, "#7455A1", "#526780", "#A63765"]
+BLUE = "#4F79B7"
+GRAD_BLUE = "#416DA7"
+FACULTY_COLORS = [
+    "#118DFF", "#12239E", "#E66C37", "#6B007B", "#E044A7", "#744EC2",
+    "#D9B300", "#D64550", "#197278", "#1AAB40", "#15C6F4", "#4092FF",
+    "#FFA058", "#BE5DC9", "#F472D0", "#B5A1FF",
+]
 ADMISSIONS = """SUM(jumlah_pendaftaran) AS aplikasi, SUM(status_diterima) AS diterima,
                 SUM(status_daftar_ulang) AS daftar_ulang"""
 ACADEMIC = """COUNT(DISTINCT CASE WHEN is_aktif=1 THEN id_mahasiswa END) AS aktif,
@@ -83,56 +88,68 @@ def percent(numerator, denominator):
     return number(100 * numerator / denominator, 2) + "%"
 
 
-def metrics(items, columns=None):
-    for column, (label, value) in zip(columns or st.columns(len(items)), items):
-        column.metric(label, value, border=True)
+def metrics(items, panel="standard"):
+    with st.container(key=f"kpi-{panel}"):
+        for column, (label, value) in zip(st.columns(len(items)), items):
+            column.metric(label, value, border=True)
 
 
 def subtitle(title):
     st.markdown(f"#### {title}")
 
 
-def plot(title, figure, height=320):
-    subtitle(title)
+def plot(title, figure, height=245):
     figure.update_layout(
         height=height,
-        margin=dict(t=12, b=10, l=10, r=10),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        legend=dict(orientation="h", yanchor="top", y=-0.23, title_text=""),
+        margin=dict(t=5, b=8, l=6, r=6),
+        font=dict(family="Segoe UI, Arial, sans-serif", size=11, color="#40546D"),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        legend=dict(orientation="h", yanchor="top", y=-0.22, title_text="", font=dict(size=10)),
         hoverlabel=dict(namelength=-1),
     )
-    st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key=title)
+    figure.update_xaxes(automargin=True, gridcolor="#E8EEF6", zerolinecolor="#D5E0ED")
+    figure.update_yaxes(automargin=True, gridcolor="#E8EEF6", zerolinecolor="#D5E0ED")
+    with st.container(border=True, key=f"visual-{title}"):
+        subtitle(title)
+        st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key=title, theme=None)
 
 
-def combo(title, data, x, count, rate, count_label, rate_label):
+def combo(title, data, x, count, rate, count_label, rate_label, colors, *, height=245):
     fig = make_subplots(specs=[[{"secondary_y": True}]])
-    fig.add_bar(x=data[x], y=data[count], name=count_label, marker_color=BLUE)
+    fig.add_bar(x=data[x], y=data[count], name=count_label, marker_color=colors[0])
     fig.add_scatter(
         x=data[x], y=data[rate], name=rate_label, mode="lines+markers",
-        line=dict(color=ORANGE, width=3), secondary_y=True,
+        line=dict(color=colors[1], width=2.5), secondary_y=True,
     )
     fig.update_xaxes(type="category")
     fig.update_yaxes(title_text=count_label, rangemode="tozero", secondary_y=False)
     fig.update_yaxes(title_text=rate_label, ticksuffix="%", range=[0, 100], secondary_y=True)
-    plot(title, fig)
+    plot(title, fig, height=height)
 
 
 def faculty_filter(table):
     return ("fakultas", st.multiselect("Fakultas/Sekolah", options(table, "fakultas")))
 
 
+def report_filters(title, count, *, title_width=4):
+    with st.container(key="report-filters"):
+        label, *filters = st.columns([title_width] + [2] * count, vertical_alignment="center")
+        label.header(title)
+        return filters
+
+
 def overview():
-    first, second, third, fourth = st.columns(4)
+    first, second, third, fourth = report_filters("Overview Eksekutif", 4, title_width=6)
     years = options("admissions", "tahun_penerimaan")
     graduation_years = options("graduates", "tahun_kelulusan")
     semesters = options("academic", "semester_akademik")
     with first:
-        faculty = faculty_filter("admissions")
-    with second:
         intake = st.selectbox("Tahun penerimaan", years, index=len(years) - 1)
-    with third:
+    with second:
         semester = st.selectbox("Semester akademik", semesters, index=len(semesters) - 1)
+    with third:
+        faculty = faculty_filter("admissions")
     with fourth:
         graduation = st.selectbox("Tahun kelulusan", graduation_years, index=len(graduation_years) - 1)
 
@@ -151,9 +168,9 @@ def overview():
             [("Jumlah lulusan", number(c.lulusan)), ("Lulus tepat waktu", number(c.tepat_waktu))],
         ),
     ):
-        with column:
+        with column, st.container(border=True, key=f"journey-{label.lower()}"):
             subtitle(label)
-            metrics(items)
+            metrics(items, panel=label.lower())
 
     fa = query("admissions", "fakultas, " + ADMISSIONS, intake_filters, "fakultas")
     fb = query("academic", "fakultas, " + ACADEMIC, current_filters, "fakultas")
@@ -166,7 +183,6 @@ def overview():
     score = score.rename(columns={"fakultas": "Fakultas/Sekolah", "rata_ipk": "Rata-rata IPK akhir"})
     score = score[["Fakultas/Sekolah", "Tingkat diterima", "Di bawah target SKS",
                    "Lulus tepat waktu", "Rata-rata IPK akhir"]]
-    subtitle("Scorecard Lintas Fakultas/Sekolah")
     display = score.style.format(
         {**dict.fromkeys(score.columns[1:4], "{:.1f}%"), "Rata-rata IPK akhir": "{:.2f}"},
         na_rep="N/A",
@@ -179,11 +195,13 @@ def overview():
                 if pd.notna(value) and value >= median else "",
                 subset=[field],
             )
-    st.dataframe(display, hide_index=True, width="stretch", height=460)
+    with st.container(border=True, key="scorecard"):
+        subtitle("Scorecard Lintas Fakultas/Sekolah")
+        st.dataframe(display, hide_index=True, width="stretch", height=430)
 
 
 def admissions():
-    cols = st.columns(5)
+    cols = report_filters("Mahasiswa Pendaftar", 5)
     with cols[0]:
         years = st.multiselect("Tahun penerimaan", options("admissions", "tahun_penerimaan"))
     with cols[1]:
@@ -207,19 +225,18 @@ def admissions():
         ("Diterima", number(totals.diterima)),
         ("Daftar ulang", number(totals.daftar_ulang)),
         ("Tingkat diterima", percent(totals.diterima, totals.aplikasi)),
-    ])
-    metrics([
-        ("Daftar ulang melalui fakultas/sekolah", number(registered.get("Melalui Fakultas/Sekolah", 0))),
         ("Daftar ulang langsung prodi", number(registered.get("Langsung Prodi", 0))),
+        ("Daftar ulang melalui fakultas/sekolah", number(registered.get("Melalui Fakultas/Sekolah", 0))),
     ])
 
-    left, right = st.columns(2)
+    left, middle, right = st.columns(3)
     trend = query("admissions", "tahun_penerimaan, " + ADMISSIONS, filters, "tahun_penerimaan")
     baseline = query("admissions", ADMISSIONS, (*base, ("tahun_penerimaan", [2020]))).iloc[0]
     with left:
         fig = go.Figure()
         for field, label, color in zip(("aplikasi", "diterima", "daftar_ulang"),
-                                       ("Aplikasi", "Diterima", "Daftar ulang"), COLORS):
+                                       ("Aplikasi", "Diterima", "Daftar ulang"),
+                                       ("#2469B4", "#19876A", "#169F9A")):
             if pd.notna(baseline[field]) and baseline[field] > 0:
                 fig.add_scatter(
                     x=trend.tahun_penerimaan, y=trend[field] / baseline[field] * 100,
@@ -234,7 +251,7 @@ def admissions():
         else:
             fig.add_hline(y=100, line_dash="dot", line_color="#7992AA")
             plot("Perkembangan Penerimaan (2020 = 100)", fig)
-    with right:
+    with middle:
         summary = query("admissions", "fakultas, " + ADMISSIONS, filters, "fakultas")
         summary["tingkat"] = ratio(summary.diterima, summary.aplikasi)
         fig = px.bar(summary.sort_values("tingkat"), x="tingkat", y="fakultas",
@@ -243,27 +260,26 @@ def admissions():
         fig.update_xaxes(ticksuffix="%")
         plot("Tingkat Diterima Berdasarkan Fakultas", fig)
 
-    left, right = st.columns(2)
     geo = query("admissions", "provinsi_asal, " + ADMISSIONS, filters, "provinsi_asal",
                 "HAVING SUM(status_daftar_ulang)>0 ORDER BY daftar_ulang DESC, provinsi_asal LIMIT 10")
-    with left:
+    with right:
         fig = px.bar(geo.iloc[::-1], x="daftar_ulang", y="provinsi_asal", hover_data=["aplikasi", "diterima"],
                      color_discrete_sequence=[BLUE],
                      labels={"provinsi_asal": "Provinsi", "daftar_ulang": "Daftar ulang"})
         plot("Top 10 Provinsi Asal Mahasiswa Daftar Ulang", fig)
-    with right:
+    left, middle, right = st.columns(3)
+    with left:
         gender = query("admissions", "fakultas, gender, " + ADMISSIONS, filters, "fakultas, gender",
                        "HAVING SUM(status_daftar_ulang)>0")
         denom = gender.groupby("fakultas").daftar_ulang.transform("sum")
         gender["persen"] = ratio(gender.daftar_ulang, denom)
         fig = px.bar(gender, x="persen", y="fakultas", color="gender", hover_data=["daftar_ulang"],
-                     color_discrete_sequence=[BLUE, GREEN],
+                     color_discrete_sequence=["#3D68A9", "#D8E4F2"],
                      labels={"persen": "Komposisi", "fakultas": "Fakultas/Sekolah", "gender": "Gender"})
         fig.update_xaxes(ticksuffix="%", range=[0, 100])
         plot("Komposisi Gender Mahasiswa Baru", fig)
 
-    left, right = st.columns(2)
-    with left:
+    with middle:
         deciles = query("admissions", "desil_ekonomi, " + ADMISSIONS, filters, "desil_ekonomi",
                         "HAVING desil_ekonomi BETWEEN 1 AND 10 ORDER BY desil_ekonomi")
         deciles["persen"] = ratio(
@@ -283,14 +299,14 @@ def admissions():
         heatmap("Kategori UKT Menurut Jalur Masuk", matrix, "Jalur masuk", "Kategori UKT")
 
 
-def heatmap(title, matrix, y_label, x_label, scale="Blues"):
+def heatmap(title, matrix, y_label, x_label, scale=None):
     if matrix.empty:
         subtitle(title)
         st.info("Tidak ada data untuk kombinasi filter ini.")
         return
     fig = go.Figure(go.Heatmap(
         x=matrix.columns.astype(str), y=matrix.index, z=matrix.to_numpy(),
-        texttemplate="%{z:.1f}%", colorscale=scale, zmin=0, hoverongaps=False,
+        texttemplate="%{z:.1f}%", colorscale=scale or ["#EAF2FA", "#3F73B5"], zmin=0, hoverongaps=False,
         colorbar=dict(ticksuffix="%"),
         hovertemplate="%{y} · %{x}<br>%{z:.1f}%<extra></extra>",
     ))
@@ -300,62 +316,67 @@ def heatmap(title, matrix, y_label, x_label, scale="Blues"):
 
 
 def active_students():
-    cols = st.columns(4)
+    cols = report_filters("Mahasiswa Aktif", 4, title_width=6)
     with cols[0]:
         semesters = options("academic", "semester_akademik")
         semester = st.selectbox("Semester akademik", semesters, index=len(semesters) - 1)
-    with cols[1]:
-        cohorts = st.multiselect("Angkatan", options("academic", "angkatan"))
-    with cols[2]:
-        faculty = faculty_filter("academic")
     with cols[3]:
+        cohorts = st.multiselect("Angkatan", options("academic", "angkatan"))
+    with cols[1]:
+        faculty = faculty_filter("academic")
+    with cols[2]:
         program = st.multiselect("Program studi", options("academic", "program_studi", (faculty,)))
     selection = (faculty, ("angkatan", cohorts), ("program_studi", program))
     current = (*selection, ("semester_akademik", [semester]))
     total = query("academic", ACADEMIC, current).iloc[0]
-    metrics([
-        ("Mahasiswa aktif", number(total.aktif)),
-        ("Rata-rata IPK aktif", number(total.rata_ipk, 2)),
-        ("Di bawah target SKS", percent(total.kurang_sks, total.aktif)),
-        ("Melewati masa studi, belum lulus", number(total.melewati)),
-    ])
-
-    left, right = st.columns(2)
-    with left:
+    summary, comparison = st.columns([3, 1])
+    with comparison:
         faculty_stats = query("academic", "fakultas, " + ACADEMIC, current, "fakultas", "HAVING SUM(is_aktif)>0")
         faculty_stats["persen"] = ratio(faculty_stats.kurang_sks, faculty_stats.aktif)
         fig = px.scatter(
             faculty_stats, x="rata_ipk", y="persen", color="fakultas", size="aktif",
-            hover_data=["aktif", "kurang_sks"], size_max=42, color_discrete_sequence=COLORS,
+            hover_data=["aktif", "kurang_sks"], size_max=42, color_discrete_sequence=FACULTY_COLORS,
             labels={"rata_ipk": "Rata-rata IPK aktif", "persen": "Di bawah target SKS",
                     "fakultas": "Fakultas/Sekolah", "aktif": "Mahasiswa aktif",
                     "kurang_sks": "Jumlah di bawah target"},
         )
         fig.update_yaxes(ticksuffix="%")
-        plot("IPK dan Kesenjangan SKS Menurut Fakultas", fig, height=370)
-    with right:
+        plot("IPK dan Kesenjangan SKS Menurut Fakultas", fig, height=341)
+    with summary:
+        metrics([
+            ("Mahasiswa aktif", number(total.aktif)),
+            ("Rata-rata IPK aktif", number(total.rata_ipk, 2)),
+            ("Di bawah target SKS", percent(total.kurang_sks, total.aktif)),
+            ("Melewati masa studi, belum lulus", number(total.melewati)),
+        ], panel="active")
+        status_panel, trend_panel = st.columns([1, 2])
+    with status_panel:
         status = query("academic", "status_akademik, COUNT(DISTINCT id_mahasiswa) AS jumlah", current,
                        "status_akademik", "ORDER BY jumlah")
         fig = px.bar(status, x="jumlah", y="status_akademik", text_auto=",",
-                     color_discrete_sequence=[BLUE],
                      labels={"status_akademik": "Status akademik", "jumlah": "Mahasiswa"})
-        plot("Distribusi Status Akademik Mahasiswa", fig, height=370)
-
-    left, right = st.columns(2)
-    with left:
+        fig.update_traces(marker_color=[BLUE if item == "Aktif" else "#9CA3AF"
+                                        for item in status.status_akademik])
+        plot("Distribusi Status Akademik Mahasiswa", fig)
+    with trend_panel:
         trend = query("academic", "semester_akademik, urutan_periode, " + ACADEMIC, selection,
                       "urutan_periode, semester_akademik", "ORDER BY urutan_periode")
         trend["persen"] = ratio(trend.kurang_sks, trend.aktif)
         combo("Tren Mahasiswa Aktif dan Kesenjangan SKS", trend, "semester_akademik",
-              "aktif", "persen", "Mahasiswa aktif", "Di bawah target SKS")
-    with right:
+              "aktif", "persen", "Mahasiswa aktif", "Di bawah target SKS", (BLUE, "#DDA451"))
+    heatmap_panel, monitoring_panel = st.columns([1, 2.3])
+    with heatmap_panel:
         gaps = query("academic", "fakultas, angkatan, " + ACADEMIC, current, "fakultas, angkatan",
                      "HAVING angkatan NOT IN (2017, 2018) AND SUM(is_aktif)>0")
         gaps["persen"] = ratio(gaps.kurang_sks, gaps.aktif)
         heatmap("Kesenjangan SKS Menurut Fakultas dan Angkatan",
                 gaps.pivot(index="fakultas", columns="angkatan", values="persen"),
-                "Fakultas/Sekolah", "Angkatan", "Oranges")
+                "Fakultas/Sekolah", "Angkatan", ["#F8E9E2", "#D97745"])
+    with monitoring_panel, st.container(border=True, key="monitoring"):
+        monitoring_table(semester, current)
 
+
+def monitoring_table(semester, current):
     subtitle("Monitoring Mahasiswa Prioritas")
     st.caption(f"Semester {semester} · Diurutkan dari kekurangan SKS terbesar.")
     left, center, right = st.columns([2, 2, 1])
@@ -385,15 +406,15 @@ def active_students():
 
 
 def graduates():
-    cols = st.columns(4)
+    cols = report_filters("Mahasiswa Lulus", 4, title_width=6)
     with cols[0]:
         years = options("graduates", "tahun_kelulusan")
         selected_years = st.multiselect("Tahun kelulusan", years, default=years[-2:])
-    with cols[1]:
-        cohorts = st.multiselect("Angkatan", options("graduates", "angkatan"))
-    with cols[2]:
-        faculty = faculty_filter("graduates")
     with cols[3]:
+        cohorts = st.multiselect("Angkatan", options("graduates", "angkatan"))
+    with cols[1]:
+        faculty = faculty_filter("graduates")
+    with cols[2]:
         program = st.multiselect("Program studi", options("graduates", "program_studi", (faculty,)))
     base = (("tahun_kelulusan", selected_years), ("angkatan", cohorts))
     filters = (*base, faculty, ("program_studi", program))
@@ -401,82 +422,83 @@ def graduates():
     metrics([
         ("Jumlah lulusan", number(total.lulusan)),
         ("Lulus tepat waktu", percent(total.tepat_waktu, total.lulusan)),
-        ("Rata-rata IPK akhir", number(total.rata_ipk, 2)),
         ("Rata-rata lama studi (semester)", number(total.rata_lama, 1)),
+        ("Rata-rata IPK akhir", number(total.rata_ipk, 2)),
     ])
 
-    left, right = st.columns(2)
-    with left:
+    left, middle, right = st.columns(3)
+    with right:
         duration = query("graduates", "lama_studi_semester, " + GRADUATES, filters, "lama_studi_semester")
         duration["persen"] = ratio(duration.tepat_waktu, duration.lulusan)
         fig = px.bar(duration, x="lama_studi_semester", y="lulusan", hover_data={"persen": ":.1f"},
-                     color_discrete_sequence=[GREEN],
+                     color_discrete_sequence=[GRAD_BLUE],
                      labels={"lama_studi_semester": "Lama studi (semester)", "lulusan": "Lulusan",
                              "persen": "Tepat waktu (%)"})
         fig.update_xaxes(dtick=1)
         plot("Distribusi Lama Studi Mahasiswa", fig)
-    with right:
+    with left:
         trend = query("graduates", "tahun_kelulusan, " + GRADUATES, filters, "tahun_kelulusan")
         trend["persen"] = ratio(trend.tepat_waktu, trend.lulusan)
         combo("Tren Kelulusan dan Ketepatan Waktu", trend, "tahun_kelulusan",
-              "lulusan", "persen", "Jumlah lulusan", "Lulus tepat waktu")
+              "lulusan", "persen", "Jumlah lulusan", "Lulus tepat waktu", (GRAD_BLUE, "#E08A44"))
 
     summary = query("graduates", "fakultas, " + GRADUATES, filters, "fakultas")
     summary["persen"] = ratio(summary.tepat_waktu, summary.lulusan)
     benchmark = query("graduates", GRADUATES, base).iloc[0]
     benchmark_rate = 100 * benchmark.tepat_waktu / benchmark.lulusan if benchmark.lulusan else None
     summary["Selisih"] = summary.persen - benchmark_rate if benchmark_rate is not None else float("nan")
-    left, right = st.columns(2)
-    with left:
+    with middle:
         summary["Posisi"] = summary.Selisih.ge(0).map({True: "Di atas atau setara", False: "Di bawah"})
         fig = px.bar(summary.sort_values("Selisih"), x="Selisih", y="fakultas", color="Posisi",
-                     color_discrete_map={"Di atas atau setara": GREEN, "Di bawah": ORANGE},
+                     color_discrete_map={"Di atas atau setara": "#347D72", "Di bawah": "#C97765"},
                      hover_data={"persen": ":.1f", "lulusan": True},
                      labels={"fakultas": "Fakultas/Sekolah", "persen": "Tepat waktu (%)", "lulusan": "Lulusan"})
         fig.add_vline(x=0, line_color="#7992AA")
         fig.update_xaxes(title_text="Selisih (poin persentase)")
         plot("Selisih Kelulusan Tepat Waktu terhadap ITB", fig)
         st.caption(f"Pembanding ITB: {percent(benchmark.tepat_waktu, benchmark.lulusan)} tepat waktu.")
-    with right:
+    left, right = st.columns(2)
+    with left:
         fig = px.scatter(summary, x="rata_lama", y="rata_ipk", size="lulusan", color="fakultas",
-                         hover_data={"persen": ":.1f"}, size_max=42, color_discrete_sequence=COLORS,
+                         hover_data={"persen": ":.1f"}, size_max=42, color_discrete_sequence=FACULTY_COLORS,
                          labels={"rata_lama": "Rata-rata lama studi (semester)", "rata_ipk": "Rata-rata IPK akhir",
                                  "fakultas": "Fakultas/Sekolah", "lulusan": "Lulusan",
                                  "persen": "Tepat waktu (%)"})
         plot("Lama Studi dan IPK Akhir AntarFakultas", fig)
 
-    grade = query("graduates", "tahun_kelulusan, predikat_kelulusan, " + GRADUATES, filters,
-                  "tahun_kelulusan, predikat_kelulusan")
-    fig = px.bar(grade, x="tahun_kelulusan", y="lulusan", color="predikat_kelulusan",
-                 color_discrete_sequence=COLORS,
-                 category_orders={"predikat_kelulusan": ["Memuaskan", "Sangat Memuaskan", "Cum Laude",
-                                                        "Magna Cum Laude", "Summa Cum Laude"]},
-                 labels={"tahun_kelulusan": "Tahun kelulusan", "lulusan": "Lulusan"})
-    fig.update_xaxes(type="category")
-    plot("Komposisi Predikat Kelulusan per Tahun", fig)
+    with right:
+        grade = query("graduates", "tahun_kelulusan, predikat_kelulusan, " + GRADUATES, filters,
+                      "tahun_kelulusan, predikat_kelulusan")
+        predikats = ["Memuaskan", "Sangat Memuaskan", "Cum Laude", "Magna Cum Laude", "Summa Cum Laude"]
+        fig = px.bar(grade, x="tahun_kelulusan", y="lulusan", color="predikat_kelulusan",
+                     color_discrete_sequence=["#A0AEC0", GRAD_BLUE, "#2A9B91", "#E2A44E", "#8056A8"],
+                     category_orders={"predikat_kelulusan": predikats},
+                     labels={"tahun_kelulusan": "Tahun kelulusan", "lulusan": "Lulusan"})
+        fig.update_xaxes(type="category")
+        plot("Komposisi Predikat Kelulusan per Tahun", fig)
 
 
 def main():
     st.set_page_config(page_title="Dashboard Akademik ITB", layout="wide")
+    st.html(str(ROOT / "dashboard.css"))
     if not DB.is_file() and not DB.with_suffix(".sqlite3.gz").is_file():
         st.error("Basis data dashboard belum tersedia. Lihat README.md di paket proyek.")
         st.stop()
-    logo, title = st.columns([1, 15], vertical_alignment="center")
-    logo.image(str(ROOT / "logo-itb.png"), width=54)
-    with title:
-        st.markdown("### Dashboard Akademik ITB")
-        st.caption("Prototipe evaluasi · Data sintetis · Periode 2020–2025")
     requested_page = st.query_params.get("halaman", "")
     initial = NAV.index(requested_page) if requested_page in NAV else 0
-    page = st.segmented_control("Halaman", NAV, selection_mode="single", default=NAV[initial],
-                                key="page", label_visibility="collapsed") or NAV[initial]
+    with st.container(key="report-header"):
+        logo, title, navigation = st.columns([1, 7, 7], vertical_alignment="center")
+        logo.image(str(ROOT / "logo-itb.png"), width=62)
+        with title:
+            st.markdown("**DASHBOARD AKADEMIK INSTITUT TEKNOLOGI BANDUNG**")
+            st.caption("Prototipe evaluasi · Data sintetis · Periode 2020–2025")
+        with navigation:
+            page = st.segmented_control(
+                "Halaman", NAV, selection_mode="single", default=NAV[initial],
+                key="page", label_visibility="collapsed",
+            ) or NAV[initial]
     if requested_page != page:
         st.query_params["halaman"] = page
-    st.divider()
-    st.header({"Overview": "Overview Eksekutif", "Pendaftar": "Mahasiswa Pendaftar",
-               "Aktif": "Mahasiswa Aktif", "Lulus": "Mahasiswa Lulus"}[page])
-    if page != "Overview":
-        st.caption("Filter yang kosong mencakup semua nilai.")
     dict(zip(NAV, (overview, admissions, active_students, graduates)))[page]()
 
 
