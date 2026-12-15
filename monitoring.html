@@ -13,7 +13,7 @@
     table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
     thead { position: sticky; z-index: 1; top: 0; background: #fff; }
     th { height: 46px; padding: 0; text-align: left; vertical-align: top; font-size: 16px; }
-    th button { width: 100%; height: 46px; padding: 5px 4px 12px; position: relative; border: 0; text-align: inherit;
+    th button { width: 100%; height: 46px; padding: 5px 3px 12px; position: relative; border: 0; text-align: inherit;
                 color: inherit; background: none; font: 700 16px "Segoe UI", Arial, sans-serif; white-space: nowrap;
                 overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
     th[aria-sort] button::after { content: ""; position: absolute; left: 5px; bottom: 4px; border: 5px solid transparent;
@@ -43,7 +43,7 @@
     .operator-menu button[aria-checked="true"] { background: #ECECEC; }
     .status-button { display: block; width: 100%; min-height: 48px; padding: 4px 4px; border: 0;
                      border-radius: 3px; background: #E8EEF6; color: #234A7B; cursor: pointer;
-                     font: 400 17.33px/1.15 "Segoe UI", Arial, sans-serif; }
+                     white-space: nowrap; font: 400 15.5px/1.15 "Segoe UI", Arial, sans-serif; }
     .status-button:hover { background: #D5E3F2; }
     .status-button[aria-pressed="true"] { background: #D97745; color: #fff; font-weight: 600; }
     .status-button[aria-pressed="true"]:hover { background: #D97745; }
@@ -58,9 +58,9 @@
         <div class="rows" tabindex="0" role="region" aria-label="Tabel mahasiswa prioritas">
             <table aria-labelledby="monitoring-title">
                 <colgroup>
-                    <col style="width:11%"><col style="width:26%"><col style="width:8%">
-                    <col style="width:5%"><col style="width:11%"><col style="width:9%">
-                    <col style="width:9%"><col style="width:21%">
+                    <col style="width:12.5%"><col style="width:23%"><col style="width:9%">
+                    <col style="width:4%"><col style="width:12.5%"><col style="width:10%">
+                    <col style="width:10%"><col style="width:19%">
                 </colgroup>
                 <thead>
                     <tr>
