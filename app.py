@@ -256,7 +256,21 @@ def combo(area, title, data, x, count, rate, count_label, rate_label, colors, *,
 
 
 def faculty_filter(table):
-    return ("fakultas", st.multiselect("Fakultas/Sekolah", options(table, "fakultas"), placeholder="All"))
+    selected = st.multiselect(
+        "Fakultas/Sekolah", options(table, "fakultas"), placeholder="All",
+        key=f"{st.session_state.active_page}-faculty",
+    )
+    return ("fakultas", selected)
+
+
+def program_filter(table, field, faculty):
+    programs = options(table, field, (faculty,))
+    key = f"{st.session_state.active_page}-program"
+    selected = st.session_state.get(key, [])
+    allowed = [program for program in selected if program in programs]
+    if allowed != selected:
+        st.session_state[key] = allowed
+    return st.multiselect("Program Studi", programs, placeholder="All", key=key)
 
 
 def report_filters(title, count, *, widths=None):
@@ -280,6 +294,7 @@ def overview():
         semester = st.selectbox(
             "Semester Akademik", semesters, index=len(semesters) - 1,
             help="Mengubah kartu Belajar dan semua kolom di Scorecard.",
+            key="Overview-semester",
         )
     with third:
         faculty = faculty_filter("admissions")
@@ -335,9 +350,7 @@ def admissions():
     with cols[1]:
         faculty = faculty_filter("admissions")
     with cols[2]:
-        program = st.multiselect(
-            "Program Studi", options("admissions", "program_studi_pilihan", (faculty,)), placeholder="All"
-        )
+        program = program_filter("admissions", "program_studi_pilihan", faculty)
     with cols[3]:
         route = st.multiselect("Jalur Masuk", options("admissions", "jalur_masuk"), placeholder="All")
     with cols[4]:
@@ -456,13 +469,15 @@ def active_students():
     cols = report_filters("Mahasiswa Aktif", 4)
     with cols[0]:
         semesters = options("academic", "semester_akademik")
-        semester = st.selectbox("Semester Akademik", semesters, index=len(semesters) - 1)
+        semester = st.selectbox(
+            "Semester Akademik", semesters, index=len(semesters) - 1, key="Aktif-semester",
+        )
     with cols[1]:
         faculty = faculty_filter("academic")
     with cols[2]:
-        program = st.multiselect("Program Studi", options("academic", "program_studi", (faculty,)), placeholder="All")
+        program = program_filter("academic", "program_studi", faculty)
     with cols[3]:
-        cohorts = st.multiselect("Angkatan", options("academic", "angkatan"), placeholder="All")
+        cohorts = st.multiselect("Angkatan", options("academic", "angkatan"), placeholder="All", key="Aktif-angkatan")
     selection = (faculty, ("angkatan", cohorts), ("program_studi", program))
     current = (*selection, ("semester_akademik", [semester]))
     total = query("academic", ACADEMIC, current).iloc[0]
@@ -567,9 +582,9 @@ def graduates():
     with cols[1]:
         faculty = faculty_filter("graduates")
     with cols[2]:
-        program = st.multiselect("Program Studi", options("graduates", "program_studi", (faculty,)), placeholder="All")
+        program = program_filter("graduates", "program_studi", faculty)
     with cols[3]:
-        cohorts = st.multiselect("Angkatan", options("graduates", "angkatan"), placeholder="All")
+        cohorts = st.multiselect("Angkatan", options("graduates", "angkatan"), placeholder="All", key="Lulus-angkatan")
     base = (("tahun_kelulusan", selected_years), ("angkatan", cohorts))
     filters = (*base, faculty, ("program_studi", program))
     historical = (("angkatan", cohorts), faculty, ("program_studi", program))
