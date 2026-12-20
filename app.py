@@ -272,13 +272,22 @@ def overview():
     graduation_years = options("graduates", "tahun_kelulusan")
     semesters = options("academic", "semester_akademik")
     with first:
-        intake = st.selectbox("Tahun Penerimaan", years, index=len(years) - 1)
+        intake = st.selectbox(
+            "Tahun Penerimaan", years, index=len(years) - 1,
+            help="Mengubah kartu Masuk dan kolom Tingkat Diterima di Scorecard.",
+        )
     with second:
-        semester = st.selectbox("Semester Akademik", semesters, index=len(semesters) - 1)
+        semester = st.selectbox(
+            "Semester Akademik", semesters, index=len(semesters) - 1,
+            help="Mengubah kartu Belajar dan semua kolom di Scorecard.",
+        )
     with third:
         faculty = faculty_filter("admissions")
     with fourth:
-        graduation = st.selectbox("Tahun Kelulusan", graduation_years, index=len(graduation_years) - 1)
+        graduation = st.selectbox(
+            "Tahun Kelulusan", graduation_years, index=len(graduation_years) - 1,
+            help="Mengubah kartu Lulus dan kolom Lulus serta Rata IPK Akhir di Scorecard.",
+        )
 
     intake_filters = (faculty, ("tahun_penerimaan", [intake]))
     current_filters = (faculty, ("semester_akademik", [semester]))
@@ -547,7 +556,14 @@ def graduates():
     cols = report_filters("Mahasiswa Lulus", 4)
     with cols[0]:
         years = options("graduates", "tahun_kelulusan")
-        selected_years = st.multiselect("Tahun Kelulusan", years, default=years[-2:], placeholder="All")
+        selected_years = st.multiselect(
+            "Tahun Kelulusan", years, default=years[-2:], placeholder="All",
+            help=(
+                "Kartu ringkasan, selisih ketepatan waktu, distribusi lama studi, dan scatter plot "
+                "mengikuti tahun yang dipilih. Tren kelulusan dan komposisi predikat tetap "
+                "menampilkan semua tahun."
+            ),
+        )
     with cols[1]:
         faculty = faculty_filter("graduates")
     with cols[2]:
